@@ -1065,6 +1065,8 @@
     rsrc.connect(bp); bp.connect(rainGain); rainGain.connect(master);
     rsrc.start();
 
+    if (MUS.rainOn) rainGain.gain.value = 0.06;
+
     MUS.ac = ac; MUS.master = master;
     MUS.windGain = windGain; MUS.rainGain = rainGain;
     return ac;
@@ -1161,13 +1163,9 @@
     rain.on = rainy;
     rain.amount = rainy ? clamp((o.precip || 1) / 2 + 0.55, 0.55, 1) : 0;
     if (rainy && !rain.drops.length) makeRain();
-    if (rainy && !MUS.ac) initAmbience();      // drizzle needs an audio bed
+    MUS.rainOn = rainy;
     if (MUS.rainGain && MUS.ac) {
       MUS.rainGain.gain.setTargetAtTime(rainy ? 0.06 : 0, MUS.ac.currentTime, 0.8);
-      if (rainy && MUS.master.gain.value < 0.05 &&
-          !document.body.classList.contains('sound-on')) {
-        MUS.master.gain.setTargetAtTime(0.22, MUS.ac.currentTime, 1.2);
-      }
     }
     renderStatus();
   }
