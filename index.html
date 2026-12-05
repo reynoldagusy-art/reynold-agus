@@ -206,6 +206,7 @@
   var stars = [], meteors = [], fireflies = [], grass = [], hills = [];
   var trainX = -1, trainTimer = 0;
   var time = 0, lastT = 0, running = true;
+  var quality = 1, perf = { t: 0, frames: 0 };
   var moon = null;
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -289,6 +290,41 @@
     moon = { img: c, size: pad * 2, pad: pad, x: W * 0.755, y: H * 0.185 };
   }
 
+  /* ---------- cached glow sprites (much cheaper than per-frame gradients) ---------- */
+  var SPR = {};
+  function makeSprite(size, stops) {
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var g = c.getContext('2d');
+    var rg = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    for (var i = 0; i < stops.length; i++) rg.addColorStop(stops[i][0], stops[i][1]);
+    g.fillStyle = rg;
+    g.fillRect(0, 0, size, size);
+    return c;
+  }
+  function makeSprites() {
+    SPR.star = makeSprite(64, [
+      [0, 'rgba(214,232,255,1)'],
+      [0.30, 'rgba(190,214,255,.42)'],
+      [1, 'rgba(170,200,250,0)']
+    ]);
+    SPR.firefly = makeSprite(64, [
+      [0, 'rgba(236,255,198,1)'],
+      [0.26, 'rgba(200,255,150,.55)'],
+      [1, 'rgba(170,250,120,0)']
+    ]);
+    SPR.warm = makeSprite(64, [
+      [0, 'rgba(255,222,160,.85)'],
+      [0.35, 'rgba(255,205,130,.30)'],
+      [1, 'rgba(255,200,120,0)']
+    ]);
+    SPR.meteor = makeSprite(64, [
+      [0, 'rgba(255,255,255,1)'],
+      [0.22, 'rgba(206,228,255,.55)'],
+      [1, 'rgba(180,210,255,0)']
+    ]);
+  }
+
   function makeHills() {
     hills = [
       { y: 0.615, a: 0.055, f: 1.6, ph: 0.4, c: '#0a1122' },
@@ -297,17 +333,18 @@
   }
 
   function build() {
-    layout(); makeStars(); makeGrass(); makeFireflies(); makeMoon(); makeHills();
+    layout(); makeSprites(); makeStars(); makeGrass(); makeFireflies(); makeMoon(); makeHills();
     trainX = -L.trainLen - 60;
   }
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
+    quality = Math.min(DPR, 1.5);
     W = window.innerWidth;
     H = window.innerHeight;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    canvas.width = Math.round(W * quality);
+    canvas.height = Math.round(H * quality);
+    ctx.setTransform(quality, 0, 0, quality, 0, 0);
     build();
   }
 
@@ -370,12 +407,11 @@
       var a = s.base * tw;
       var sx = s.x * W, sy = s.y * H;
 
-      if (s.r > 1.05) {
-        var rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 5.5);
-        rg.addColorStop(0, 'rgba(200,222,255,' + (a * 0.55) + ')');
-        rg.addColorStop(1, 'rgba(200,222,255,0)');
-        ctx.fillStyle = rg;
-        ctx.beginPath(); ctx.arc(sx, sy, s.r * 5.5, 0, 6.283); ctx.fill();
+      if (s.r > 0.95) {
+        var gs = s.r * 13;
+        ctx.globalAlpha = a * 0.75;
+        ctx.drawImage(SPR.star, sx - gs / 2, sy - gs / 2, gs, gs);
+        ctx.globalAlpha = 1;
       }
       ctx.fillStyle = 'rgba(238,246,255,' + a + ')';
       ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, 6.283); ctx.fill();
@@ -408,11 +444,10 @@
       ctx.stroke();
 
       // head glow
-      var hg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9);
-      hg.addColorStop(0, 'rgba(255,255,255,' + (m.life * 0.9) + ')');
-      hg.addColorStop(1, 'rgba(180,210,255,0)');
-      ctx.fillStyle = hg;
-      ctx.beginPath(); ctx.arc(m.x, m.y, 9, 0, 6.283); ctx.fill();
+      var hs = 30;
+      ctx.globalAlpha = Math.max(0, m.life) * 0.9;
+      ctx.drawImage(SPR.meteor, m.x - hs / 2, m.y - hs / 2, hs, hs);
+      ctx.globalAlpha = 1;
 
       m.x += m.vx * dt * 60;
       m.y += m.vy * dt * 60;
@@ -544,13 +579,10 @@
         var flicker = 0.85 + Math.sin(time * 2 + wI + c * 3) * 0.15;
         ctx.fillStyle = 'rgba(255,214,140,' + (0.92 * flicker) + ')';
         ctx.fillRect(wx, y + ch * 0.28, winW * 0.72, ch * 0.34);
-        var wg = ctx.createRadialGradient(wx + winW * 0.36, y + ch * 0.45, 0, wx + winW * 0.36, y + ch * 0.45, ch * 0.9);
-        wg.addColorStop(0, 'rgba(255,205,130,.30)');
-        wg.addColorStop(1, 'rgba(255,205,130,0)');
-        ctx.fillStyle = wg;
-        ctx.beginPath();
-        ctx.arc(wx + winW * 0.36, y + ch * 0.45, ch * 0.9, 0, 6.283);
-        ctx.fill();
+        var wgs = ch * 2.1;
+        ctx.globalAlpha = 0.30 * flicker;
+        ctx.drawImage(SPR.warm, wx + winW * 0.36 - wgs / 2, y + ch * 0.45 - wgs / 2, wgs, wgs);
+        ctx.globalAlpha = 1;
       }
 
       // undercarriage shadow + wheels
@@ -643,11 +675,10 @@
       if (f.y > H * 0.98) f.y = H * 0.72;
 
       var glow = 0.15 + Math.abs(Math.sin(f.ph)) * 0.75;
-      var rg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 7);
-      rg.addColorStop(0, 'rgba(206,255,150,' + (glow * 0.85) + ')');
-      rg.addColorStop(1, 'rgba(180,255,120,0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.arc(f.x, f.y, 7, 0, 6.283); ctx.fill();
+      var fs = 22;
+      ctx.globalAlpha = glow * 0.85;
+      ctx.drawImage(SPR.firefly, f.x - fs / 2, f.y - fs / 2, fs, fs);
+      ctx.globalAlpha = 1;
 
       ctx.fillStyle = 'rgba(240,255,200,' + glow + ')';
       ctx.beginPath(); ctx.arc(f.x, f.y, 1.1, 0, 6.283); ctx.fill();
@@ -672,6 +703,22 @@
     drawGround();
     drawGrass(dt);
     drawFireflies(dt);
+
+    // dynamic resolution: keep phones smooth, recover when there's headroom
+    perf.t += dt; perf.frames++;
+    if (perf.t >= 1.2) {
+      var fps = perf.frames / perf.t;
+      var next = quality;
+      if (fps < 42 && quality > 1) next = quality - 0.15;
+      else if (fps > 57 && quality < DPR) next = Math.min(DPR, quality + 0.1);
+      if (next !== quality) {
+        quality = next;
+        canvas.width = Math.round(W * quality);
+        canvas.height = Math.round(H * quality);
+        ctx.setTransform(quality, 0, 0, quality, 0, 0);
+      }
+      perf.t = 0; perf.frames = 0;
+    }
 
     requestAnimationFrame(frame);
   }
