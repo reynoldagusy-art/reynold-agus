@@ -43,7 +43,7 @@
   .ui{
     position:fixed;inset:0;z-index:2;pointer-events:none;
     display:flex;flex-direction:column;justify-content:space-between;
-    padding:calc(26px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
+    padding:calc(26px + env(safe-area-inset-top)) 22px calc(30px + env(safe-area-inset-bottom));
   }
   .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
 
@@ -55,7 +55,7 @@
   }
   .brand p{
     font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;
-    color:var(--dim);margin-top:9px;
+    color:rgba(176,194,220,.86);margin-top:9px;
   }
 
   .nav{display:flex;align-items:center;gap:14px;pointer-events:auto;padding-top:4px;}
@@ -74,13 +74,14 @@
   .mute:active{transform:scale(.92);}
   body.sound-on .mute{border-color:rgba(160,200,255,.55);box-shadow:0 0 0 0 rgba(150,190,255,.35);}
 
-  .bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;}
+  .bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;}
 
+  .clock{flex:0 0 auto;}
   .clock .time{font-size:1.02rem;letter-spacing:.1em;color:#f2f6fc;}
   .clock .time span{font-size:.6rem;letter-spacing:.18em;color:var(--dim);margin-left:6px;text-transform:uppercase;}
-  .clock .status{font-size:.58rem;letter-spacing:.16em;color:var(--dim);margin-top:5px;text-transform:uppercase;}
+  .clock .status{font-size:.6rem;letter-spacing:.14em;color:rgba(168,186,212,.9);margin-top:5px;text-transform:uppercase;white-space:nowrap;}
 
-  .track{width:112px;height:2px;background:rgba(255,255,255,.16);margin-top:14px;position:relative;border-radius:2px;}
+  .track{width:104px;height:2px;background:rgba(255,255,255,.22);margin-top:12px;position:relative;border-radius:2px;}
   .track i{
     position:absolute;top:-4px;left:34%;width:10px;height:10px;border-radius:50%;
     background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);
@@ -120,13 +121,16 @@
     font-family:inherit;font-size:1rem;cursor:pointer;padding:6px;
   }
   .hint{
-    position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));
+    position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));
     transform:translateX(-50%);z-index:2;pointer-events:none;
-    font-size:.55rem;letter-spacing:.22em;text-transform:uppercase;color:rgba(200,215,235,.55);
+    font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(206,220,240,.78);
     opacity:0;transition:opacity 1s;white-space:nowrap;
   }
   .hint.show{opacity:1;}
 
+  @media (max-height:620px){
+    .hint{display:none;}
+  }
   @media (max-width:360px){
     .card{max-width:150px;padding:9px 11px;}
     .card .t{display:none;}
@@ -260,34 +264,38 @@
   }
 
   function makeMoon() {
-    // crescent rendered offscreen once per resize
-    var d = Math.max(34, Math.min(64, W * 0.075));
-    var pad = d * 4;
-    var c = document.createElement('canvas');
-    c.width = c.height = pad * 2;
-    var g = c.getContext('2d');
-    var cx = pad, cy = pad, R = d;
+    // crescent body (alpha only) + glow that follows the crescent, so no dark disc
+    var R = Math.max(30, Math.min(58, W * 0.062));
+    var pad = Math.ceil(R * 3.4);
 
-    var glow = g.createRadialGradient(cx, cy, R * 0.5, cx, cy, pad);
-    glow.addColorStop(0, 'rgba(214,232,255,.34)');
-    glow.addColorStop(0.35, 'rgba(160,190,235,.12)');
-    glow.addColorStop(1, 'rgba(120,160,220,0)');
-    g.fillStyle = glow;
-    g.beginPath(); g.arc(cx, cy, pad, 0, 6.283); g.fill();
+    var body = document.createElement('canvas');
+    body.width = body.height = pad * 2;
+    var bg = body.getContext('2d');
 
-    var disc = g.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R);
+    var disc = bg.createRadialGradient(pad - R * 0.3, pad - R * 0.35, R * 0.1, pad, pad, R);
     disc.addColorStop(0, '#ffffff');
-    disc.addColorStop(0.65, '#f4f8ff');
-    disc.addColorStop(1, '#cfdcf0');
-    g.fillStyle = disc;
-    g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill();
+    disc.addColorStop(0.55, '#f3f8ff');
+    disc.addColorStop(1, '#c9d9ef');
+    bg.fillStyle = disc;
+    bg.beginPath(); bg.arc(pad, pad, R, 0, 6.283); bg.fill();
 
-    // cut the crescent
-    g.globalCompositeOperation = 'destination-out';
-    g.beginPath(); g.arc(cx + R * 0.46, cy - R * 0.20, R * 0.97, 0, 6.283); g.fill();
-    g.globalCompositeOperation = 'source-over';
+    bg.globalCompositeOperation = 'destination-out';
+    bg.beginPath(); bg.arc(pad + R * 0.44, pad - R * 0.22, R * 0.94, 0, 6.283); bg.fill();
+    bg.globalCompositeOperation = 'source-over';
 
-    moon = { img: c, size: pad * 2, pad: pad, x: W * 0.755, y: H * 0.185 };
+    // glow: drop shadow of the crescent shape only
+    var out = document.createElement('canvas');
+    out.width = out.height = pad * 2;
+    var og = out.getContext('2d');
+    og.shadowColor = 'rgba(186,216,255,.42)';
+    for (var i = 0; i < 3; i++) {
+      og.shadowBlur = R * (0.7 + i * 0.75);
+      og.drawImage(body, 0, 0);
+    }
+    og.shadowBlur = 0;
+    og.drawImage(body, 0, 0);
+
+    moon = { img: out, pad: pad, x: W * 0.755, y: H * 0.185 };
   }
 
   /* ---------- cached glow sprites (much cheaper than per-frame gradients) ---------- */
@@ -546,8 +554,9 @@
     // headlight beam (leading edge is on the right since it moves right)
     var headX = trainX + L.trainLen;
     var beam = ctx.createLinearGradient(headX, y, headX + cw * 2.4, y);
-    beam.addColorStop(0, 'rgba(255,240,190,.30)');
-    beam.addColorStop(1, 'rgba(255,240,190,0)');
+    beam.addColorStop(0, 'rgba(255,238,180,.55)');
+    beam.addColorStop(0.55, 'rgba(255,232,170,.16)');
+    beam.addColorStop(1, 'rgba(255,230,160,0)');
     ctx.fillStyle = beam;
     ctx.beginPath();
     ctx.moveTo(headX, y + ch * 0.35);
@@ -563,9 +572,12 @@
       var isLoco = (c === L.cars - 1);
 
       // body
-      ctx.fillStyle = '#0d1526';
+      ctx.fillStyle = '#131e33';
       roundRect(cx, y, cw, ch, 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(120,155,205,.22)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
 
       // roof highlight
       ctx.fillStyle = 'rgba(150,180,220,.20)';
@@ -577,10 +589,11 @@
       for (var wI = 0; wI < winCount; wI++) {
         var wx = cx + winW * (wI + 1);
         var flicker = 0.85 + Math.sin(time * 2 + wI + c * 3) * 0.15;
-        ctx.fillStyle = 'rgba(255,214,140,' + (0.92 * flicker) + ')';
-        ctx.fillRect(wx, y + ch * 0.28, winW * 0.72, ch * 0.34);
+        ctx.fillStyle = 'rgba(255,222,152,' + (0.98 * flicker) + ')';
+        roundRect(wx, y + ch * 0.26, winW * 0.72, ch * 0.36, ch * 0.06);
+        ctx.fill();
         var wgs = ch * 2.1;
-        ctx.globalAlpha = 0.30 * flicker;
+        ctx.globalAlpha = 0.55 * flicker;
         ctx.drawImage(SPR.warm, wx + winW * 0.36 - wgs / 2, y + ch * 0.45 - wgs / 2, wgs, wgs);
         ctx.globalAlpha = 1;
       }
